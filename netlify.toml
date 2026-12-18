@@ -1,0 +1,10 @@
+[build]
+  command = "npm install --omit=dev"
+  publish = "netlify/public"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[server]
+  # 免费实例即可运行；一个实例足以承载联机房间。
+  size = "small"

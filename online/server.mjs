@@ -74,6 +74,8 @@ function rawSend(ws, payload) {
  */
 export function createOnlineServer(options = {}) {
   const publicDir = options.publicDir || path.join(here, 'public');
+  // Netlify 等单文件部署可以把构建好的页面作为字符串一起打包，不依赖磁盘路径。
+  const clientHtml = typeof options.clientHtml === 'string' ? Buffer.from(options.clientHtml, 'utf8') : null;
   const host = options.host || '127.0.0.1';
   const port = options.port ?? 3000;
   const rooms = new Map();
@@ -145,7 +147,7 @@ export function createOnlineServer(options = {}) {
       return;
     }
     try {
-      const html = await fs.readFile(path.join(publicDir, 'index.html'));
+      const html = clientHtml || await fs.readFile(path.join(publicDir, 'index.html'));
       response.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Length': html.length,

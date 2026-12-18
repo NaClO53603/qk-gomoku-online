@@ -1,0 +1,15 @@
+{
+  "name": "qk-gomoku-online",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QK五子棋联机双人版：Node WebSocket 服务与单页客户端",
+  "scripts": {
+    "start": "node online/server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}

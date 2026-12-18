@@ -72,7 +72,7 @@ function rawSend(ws, payload) {
  * 启动服务器。port=0 时让系统分配空闲端口（测试用）。
  * @returns {Promise<{server:import('node:http').Server,wss:WebSocketServer,url:string,wsUrl:string,close:()=>Promise<void>}>}
  */
-export async function startOnlineServer(options = {}) {
+export function createOnlineServer(options = {}) {
   const publicDir = options.publicDir || path.join(here, 'public');
   const host = options.host || '127.0.0.1';
   const port = options.port ?? 3000;
@@ -321,6 +321,33 @@ export async function startOnlineServer(options = {}) {
   const cleanup = setInterval(() => sweepExpired(), 10 * 60 * 1000);
   cleanup.unref?.();
 
+  function dispose() {
+    clearInterval(heartbeat);
+    clearInterval(cleanup);
+    for (const ws of wss.clients) {
+      try { ws.close(1001, 'server closing'); } catch {}
+    }
+  }
+
+  function broadcastRoom(code, event = null) {
+    const room = rooms.get(code);
+    if (room) broadcast(room, event);
+  }
+
+  // 已经建好 HTTP 和 WebSocket 处理，但**不调用 listen()**：
+  // 本地 startOnlineServer 与 Netlify Server（平台负责监听）共用这一份实现。
+  return { server, wss, rooms, broadcastRoom, dispose };
+}
+
+/**
+ * 本地／普通 Node 主机：在指定端口启动。port=0 时由系统选空闲端口（测试用）。
+ * @returns {Promise<{server:import('node:http').Server,wss:WebSocketServer,rooms:string extends never?never:Map<string, any>,url:string,wsUrl:string,close:()=>Promise<void>}>}
+ */
+export async function startOnlineServer(options = {}) {
+  const runtime = createOnlineServer(options);
+  const { server, wss, rooms } = runtime;
+  const host = options.host || '127.0.0.1';
+  const port = options.port ?? 3000;
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, host, resolve);
@@ -330,24 +357,15 @@ export async function startOnlineServer(options = {}) {
   const displayHost = host === '0.0.0.0' || host === '::' ? 'localhost' : host;
 
   async function close() {
-    clearInterval(heartbeat);
-    clearInterval(cleanup);
-    for (const ws of wss.clients) {
-      try { ws.close(1001, 'server closing'); } catch {}
-    }
+    runtime.dispose();
     await new Promise((resolve) => wss.close(() => resolve()));
     await new Promise((resolve) => server.close(() => resolve()));
   }
 
   return {
-    server, wss, rooms,
+    ...runtime,
     url: `http://${displayHost}:${actualPort}`,
     wsUrl: `ws://${displayHost}:${actualPort}/ws`,
-    // 供集成测试模拟一次公开广播（正常对局只由玩家行动触发）。
-    broadcastRoom(code, event = null) {
-      const room = rooms.get(code);
-      if (room) broadcast(room, event);
-    },
     close,
   };
 }
